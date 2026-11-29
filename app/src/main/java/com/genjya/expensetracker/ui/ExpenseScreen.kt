@@ -56,7 +56,14 @@ fun ExpenseScreen(viewModel: ExpenseViewModel = hiltViewModel()) {
         Scaffold(
             topBar = { TopAppBar(title = { Text("Expenses", fontWeight = FontWeight.Bold) }) },
             floatingActionButton = {
-                ExtendedFloatingActionButton(onClick = { editing = null; showEditor = true }, text = { Text("Add expense") })
+                ExtendedFloatingActionButton(
+                    onClick = {
+                        editing = null
+                        showEditor = true
+                    }
+                ) {
+                    Text("Add expense")
+                }
             },
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
@@ -132,7 +139,7 @@ private fun ExpenseEditor(original: Expense?, saving: Boolean, onDismiss: () -> 
             OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Amount (UAH)") }, singleLine = true, isError = validation.amountError != null, supportingText = { validation.amountError?.let { Text(it) } }, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, singleLine = true, isError = validation.descriptionError != null, supportingText = { validation.descriptionError?.let { Text(it) } }, modifier = Modifier.fillMaxWidth())
             ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-                OutlinedTextField(value = category.name, onValueChange = {}, readOnly = true, label = { Text("Category") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) }, modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth())
+                OutlinedTextField(value = category.name, onValueChange = {}, readOnly = true, label = { Text("Category") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) }, modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth())
                 ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     Category.entries.forEach { option -> DropdownMenuItem(text = { Text(option.name) }, onClick = { category = option; expanded = false }) }
                 }
