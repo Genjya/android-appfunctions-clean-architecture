@@ -19,8 +19,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.genjya.expensetracker.data.Category
-import com.genjya.expensetracker.data.Expense
+import com.genjya.expensetracker.domain.Category
+import com.genjya.expensetracker.domain.Expense
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.time.Instant

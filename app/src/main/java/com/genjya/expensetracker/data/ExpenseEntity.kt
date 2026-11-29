@@ -2,11 +2,11 @@ package com.genjya.expensetracker.data
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-
-enum class Category { Food, Transport, Shopping, Entertainment, Health, Other }
+import com.genjya.expensetracker.domain.Category
+import com.genjya.expensetracker.domain.Expense
 
 @Entity(tableName = "expenses")
-data class Expense(
+data class ExpenseEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val amountMinor: Long,
     val currency: String = "UAH",
@@ -14,3 +14,6 @@ data class Expense(
     val description: String,
     val createdAt: Long,
 )
+
+fun ExpenseEntity.toDomain() = Expense(id, amountMinor, currency, category, description, createdAt)
+fun Expense.toEntity() = ExpenseEntity(id, amountMinor, currency, category, description, createdAt)
