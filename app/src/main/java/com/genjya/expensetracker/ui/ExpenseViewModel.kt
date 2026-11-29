@@ -2,14 +2,10 @@ package com.genjya.expensetracker.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.genjya.expensetracker.data.Category
-import com.genjya.expensetracker.data.Expense
-import com.genjya.expensetracker.data.ExpenseRepository
+import com.genjya.expensetracker.domain.*
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.math.BigDecimal
 import java.math.BigInteger
 import java.time.Clock
-import java.time.Instant
 import java.time.YearMonth
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -34,6 +30,11 @@ data class ExpenseValidation(val amountError: String? = null, val descriptionErr
 class ExpenseViewModel @Inject constructor(
     private val repository: ExpenseRepository,
     private val clock: Clock,
+    private val validator: ExpenseValidator,
+    private val saveExpense: SaveExpenseUseCase,
+    private val deleteExpense: DeleteExpenseUseCase,
+    private val monthlyTotal: GetMonthlyExpenseTotalUseCase,
+    private val filterExpenses: FilterExpensesUseCase,
 ) : ViewModel() {
     private val category = MutableStateFlow<Category?>(null)
     private val currentMonth = MutableStateFlow(YearMonth.now(clock))
@@ -44,11 +45,9 @@ class ExpenseViewModel @Inject constructor(
 
     val state = combine(repository.observeExpenses(), category, currentMonth) { expenses, filter, month ->
         ExpenseUiState(
-            expenses = expenses.filter { filter == null || it.category == filter },
+            expenses = filterExpenses(expenses, filter),
             selectedCategory = filter,
-            monthlyTotalMinor = expenses.asSequence()
-                .filter { YearMonth.from(Instant.ofEpochMilli(it.createdAt).atZone(clock.zone)) == month }
-                .fold(BigInteger.ZERO) { total, expense -> total + BigInteger.valueOf(expense.amountMinor) },
+            monthlyTotalMinor = monthlyTotal(expenses, month, clock.zone),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExpenseUiState())
 
@@ -56,36 +55,25 @@ class ExpenseViewModel @Inject constructor(
     fun refreshMonth() { currentMonth.value = YearMonth.now(clock) }
     fun clearError() { _error.value = null }
 
-    fun validate(amount: String, description: String): ExpenseValidation {
-        val minor = parseAmount(amount)
-        return ExpenseValidation(
-            amountError = if (minor == null || minor <= 0) "Enter an amount greater than zero with up to 2 decimal places" else null,
-            descriptionError = if (description.trim().isEmpty()) "Enter a description" else null,
-        )
-    }
+    fun validate(amount: String, description: String): ExpenseValidation =
+        validationMessages(validator.validate(amount, description).errors)
 
-    private fun parseAmount(value: String): Long? = try {
-        val normalized = value.trim().replace(',', '.')
-        if (!normalized.matches(Regex("[0-9]+([.][0-9]{1,2})?"))) null
-        else BigDecimal(normalized).movePointRight(2).longValueExact()
-    } catch (_: ArithmeticException) { null }
+    private fun validationMessages(errors: Set<ValidationError>) = ExpenseValidation(
+        amountError = if (ValidationError.InvalidAmount in errors) "Enter an amount greater than zero with up to 2 decimal places" else null,
+        descriptionError = if (ValidationError.EmptyDescription in errors) "Enter a description" else null,
+    )
 
     fun save(amount: String, description: String, category: Category, original: Expense?, onSaved: () -> Unit): ExpenseValidation {
         val validation = validate(amount, description)
         if (!validation.isValid || _saving.value) return validation
-        val expense = Expense(
-            id = original?.id ?: 0,
-            amountMinor = requireNotNull(parseAmount(amount)),
-            currency = original?.currency ?: "UAH",
-            category = category,
-            description = description.trim(),
-            createdAt = original?.createdAt ?: clock.millis(),
-        )
         _saving.value = true
         viewModelScope.launch {
             try {
-                if (original == null) repository.add(expense) else repository.update(expense)
-                onSaved()
+                when (saveExpense(amount, description, category, original)) {
+                    SaveExpenseResult.Saved -> onSaved()
+                    SaveExpenseResult.NotFound -> _error.value = "This expense no longer exists."
+                    is SaveExpenseResult.Invalid -> _error.value = "Could not save the expense. Please check the input."
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -97,9 +85,13 @@ class ExpenseViewModel @Inject constructor(
 
     fun delete(expense: Expense) {
         viewModelScope.launch {
-            try { repository.delete(expense) }
-            catch (e: CancellationException) { throw e }
-            catch (_: Exception) { _error.value = "Could not delete the expense. Please try again." }
+            try {
+                if (deleteExpense(expense) == WriteOutcome.NotFound) _error.value = "This expense no longer exists."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _error.value = "Could not delete the expense. Please try again."
+            }
         }
     }
 }

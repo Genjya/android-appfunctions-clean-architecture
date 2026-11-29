@@ -12,14 +12,14 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface ExpenseDao {
     @Query("SELECT * FROM expenses ORDER BY createdAt DESC, id DESC")
-    fun observeAll(): Flow<List<Expense>>
+    fun observeAll(): Flow<List<ExpenseEntity>>
 
-    @Insert suspend fun insert(expense: Expense)
-    @Update suspend fun update(expense: Expense)
-    @Delete suspend fun delete(expense: Expense)
+    @Insert suspend fun insert(expense: ExpenseEntity)
+    @Update suspend fun update(expense: ExpenseEntity): Int
+    @Delete suspend fun delete(expense: ExpenseEntity): Int
 }
 
-@Database(entities = [Expense::class], version = 1, exportSchema = false)
+@Database(entities = [ExpenseEntity::class], version = 1, exportSchema = false)
 abstract class ExpenseDatabase : RoomDatabase() {
     abstract fun expenseDao(): ExpenseDao
 }
